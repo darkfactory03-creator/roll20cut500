@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Roll20 로그 티스토리 백업 변환기 (초정밀 정화 완료판)</title>
+    <title>오류가 더 이상 없었으면 좋겠다.</title>
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
     <link href="https://fonts.googleapis.com/css2?family=Pretendard:wght=400;600;700&display=swap" rel="stylesheet">
     <style>body { font-family: 'Pretendard', sans-serif; }</style>
@@ -68,7 +68,7 @@
     </main>
 
     <footer class="bg-white border-t border-slate-200 py-4 text-center text-xs text-slate-400">
-        <p>© 2026 Roll20 Tistory Log Backup Tool. (초정밀 완결판)</p>
+        <p>오류가 더 이상 없었으면 좋겠다.</p>
     </footer>
 
     <script>
@@ -354,13 +354,13 @@
         function loadPart(index) {
             if (!splitParts[index]) return;
             
-            const finalHtml = `<div class="roll20-backup-log" style="max-width:100% !important; width:100% !important; margin:0 auto; padding:10px; background-color:#ffffff; font-size:14px; line-height:1.6; word-wrap:break-word; break-word:break-all; overflow-wrap:break-word; box-sizing:border-box !important;">
+            const finalHtml = `<div class="-backup-log" style="max-width:100% !important; width:100% !important; margin:0 auto; padding:10px; background-color:#ffffff; font-size:14px; line-height:1.6; word-wrap:break-word; break-word:break-all; overflow-wrap:break-word; box-sizing:border-box !important;">
 <style>
-  .roll20-backup-log, .roll20-backup-log * { box-sizing: border-box !important; max-width: 100% !important; }
-  .roll20-backup-log table { width: 100% !important; max-width: 100% !important; table-layout: fixed !important; word-break: break-all !important; }
-  .roll20-backup-log td, .roll20-backup-log th { max-width: 100% !important; word-wrap: break-word !important; overflow-wrap: break-word !important; word-break: break-all !important; padding: 4px !important; }
-  .roll20-backup-log span { word-wrap: break-word !important; overflow-wrap: break-word !important; word-break: break-all !important; max-width: 100% !important; }
-  .roll20-backup-log .inlinerollresult { display: inline-block !important; max-width: 100% !important; word-break: break-all !important; white-space: normal !important; padding: 1px 3px !important; }
+  .-backup-log, .-backup-log * { box-sizing: border-box !important; max-width: 100% !important; }
+  .-backup-log table { width: 100% !important; max-width: 100% !important; table-layout: fixed !important; word-break: break-all !important; }
+  .-backup-log td, .-backup-log th { max-width: 100% !important; word-wrap: break-word !important; overflow-wrap: break-word !important; word-break: break-all !important; padding: 4px !important; }
+  .-backup-log span { word-wrap: break-word !important; overflow-wrap: break-word !important; word-break: break-all !important; max-width: 100% !important; }
+  .-backup-log .inlinerollresult { display: inline-block !important; max-width: 100% !important; word-break: break-all !important; white-space: normal !important; padding: 1px 3px !important; }
 </style>
 ${splitParts[index]}
 </div>`;

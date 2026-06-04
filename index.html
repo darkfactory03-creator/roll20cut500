@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Roll20 로그 티스토리 백업 변환기 (초정밀 정화 완료판)</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Pretendard:wght=400;600;700&display=swap" rel="stylesheet">
+    <style>body { font-family: 'Pretendard', sans-serif; }</style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col justify-between">
+
+    <header class="bg-white border-b border-slate-200 py-6 px-4 shadow-xs">
+        <div class="max-w-5xl mx-auto flex flex-col sm:flex-row justify-between items-center gap-4">
+            <div>
+                <h1 class="text-2xl font-bold text-indigo-600 flex items-center gap-2">🎲 Roll20 Log CUT5MB</h1>
+                <p class="text-sm text-slate-500 mt-1">이미지 링크따는 것이 귀찮고 렉걸리는 것이 싫어서 만들었습니다.</p>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-5xl w-full mx-auto p-4 md:p-6 flex-1 grid grid-cols-1 md:grid-cols-3 gap-6">
+        
+        <div class="md:col-span-1 flex flex-col gap-4">
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
+                <h2 class="text-base font-bold mb-3 text-slate-700 flex items-center gap-2">
+                    <span class="w-5 h-5 bg-indigo-100 text-indigo-600 rounded-md flex items-center justify-center text-xs">1</span>로그 파일 선택
+                </h2>
+                <label class="block w-full border-2 border-dashed border-slate-300 hover:border-indigo-400 bg-slate-50 hover:bg-indigo-50/30 rounded-xl p-4 text-center cursor-pointer transition">
+                    <span class="text-sm text-slate-600 font-medium block mb-1" id="fileNameLabel">로그 파일 업로드</span>
+                    <input type="file" id="logFile" accept=".txt,.html" class="hidden">
+                </label>
+            </div>
+
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs flex-1 flex flex-col">
+                <h2 class="text-base font-bold mb-1 text-slate-700 flex items-center gap-2">
+                    <span class="w-5 h-5 bg-indigo-100 text-indigo-600 rounded-md flex items-center justify-center text-xs">2</span>캐릭터 프로필 지정
+                </h2>
+                <p class="text-xs text-slate-400 mb-4">용량을 아끼려면 '링크' 방식을, 편리함을 원하면 '파일' 방식을 선택하세요.</p>
+                <div id="characterList" class="space-y-4 flex-1 overflow-y-auto max-h-[450px] pr-1 text-sm text-slate-500 italic">
+                    로그 파일을 먼저 등록하면 캐릭터 목록이 자동으로 감지됩니다.
+                </div>
+            </div>
+        </div>
+
+        <div class="md:col-span-2 flex flex-col gap-4">
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs flex flex-col flex-1">
+                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-4">
+                    <h2 class="text-base font-bold text-slate-700 flex items-center gap-2">
+                        <span class="w-5 h-5 bg-indigo-100 text-indigo-600 rounded-md flex items-center justify-center text-xs">3</span>변환 결과 및 분할 탭
+                    </h2>
+                    <div class="flex gap-2 w-full sm:w-auto">
+                        <button id="cleanHiddenBtn" class="bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-semibold px-3 py-2 rounded-xl border border-rose-200 transition cursor-pointer disabled:opacity-50" disabled>🧹 Hidden 메시지 삭제</button>
+                        <button id="convertBtn" class="bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold px-5 py-2 rounded-xl shadow-xs transition cursor-pointer disabled:opacity-50" disabled>⚡ 로그 변환하기</button>
+                    </div>
+                </div>
+
+                <div id="statusMessage" class="hidden text-xs py-2 px-3 rounded-lg mb-3 bg-amber-50 text-amber-800 font-medium"></div>
+
+                <div id="partTabs" class="flex flex-wrap gap-2 mb-3"></div>
+
+                <div class="relative flex-1 min-h-[350px] flex flex-col">
+                    <textarea id="outputBox" readonly class="w-full flex-1 p-4 bg-slate-900 text-slate-100 rounded-xl font-mono text-xs resize-none focus:outline-none border border-slate-800" placeholder="변환된 결과 코드가 여기에 표시됩니다."></textarea>
+                    <button id="copyBtn" class="absolute top-3 right-3 bg-slate-800/80 hover:bg-slate-700 text-slate-300 text-xs px-2.5 py-1.5 rounded-md border border-slate-700 transition" disabled>📋 현재 파트 복사</button>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <footer class="bg-white border-t border-slate-200 py-4 text-center text-xs text-slate-400">
+        <p>© 2026 Roll20 Tistory Log Backup Tool. (초정밀 완결판)</p>
+    </footer>
+
+    <script>
+        let originalLogData = "";
+        let detectedCharacters = new Map(); 
+        const characterImagesFinal = new Map(); 
+        let splitParts = []; 
+
+        const fileInput = document.getElementById('logFile');
+        const fileNameLabel = document.getElementById('fileNameLabel');
+        const characterList = document.getElementById('characterList');
+        const convertBtn = document.getElementById('convertBtn');
+        const cleanHiddenBtn = document.getElementById('cleanHiddenBtn');
+        const copyBtn = document.getElementById('copyBtn');
+        const outputBox = document.getElementById('outputBox');
+        const statusMessage = document.getElementById('statusMessage');
+        const partTabs = document.getElementById('partTabs');
+
+        fileInput.addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            fileNameLabel.textContent = file.name;
+            showStatus("로그 파일을 읽고 가공할 준비를 하고 있습니다...", "info");
+
+            const reader = new FileReader();
+            reader.onload = function(event) {
+                originalLogData = event.target.result;
+                setTimeout(() => {
+                    detectCharacters(originalLogData);
+                    convertBtn.disabled = false;
+                    cleanHiddenBtn.disabled = false;
+                    showStatus("준비 완료! 캐릭터별 프로필을 설정한 뒤 '로그 변환하기'를 눌러주세요.", "success");
+                }, 50);
+            };
+            reader.readAsText(file);
+        });
+
+        // [초정밀 디프 클리닝 패치] 겉에 보이는 텍스트뿐만 아니라 코드 속성(Attribute) 내부에 박힌 단어까지 완벽 소거
+        cleanHiddenBtn.addEventListener('click', function() {
+            if (!originalLogData) return;
+            
+            showStatus("🧹 코드 깊은 곳(속성 레이어)에 숨은 히든 마크까지 완벽히 추적 파괴 중...", "info");
+
+            setTimeout(() => {
+                const parser = new DOMParser();
+                const doc = parser.parseFromString(originalLogData, 'text/html');
+                
+                let deleteCount = 0;
+
+                // 1단계: 기존처럼 글자 표면에 대놓고 노출된 메시지 박스 일차 제거
+                const textMessages = doc.querySelectorAll('div.message');
+                textMessages.forEach(msg => {
+                    if (msg.textContent.includes('This message has been hidden')) {
+                        msg.remove();
+                        deleteCount++;
+                    }
+                });
+
+                // 2단계: [핵심] 주사위 풍선 도움말 등 속성(title 등) 내부에 숨겨진 마크를 전부 수집 및 추적 파괴
+                // HTML 내부의 모든 태그들을 전수조사합니다.
+                const allElements = doc.querySelectorAll('*');
+                allElements.forEach(el => {
+                    // 태그가 가진 모든 속성(attributes) 리스트를 뒤집니다.
+                    if (el.hasAttributes()) {
+                        const attrs = el.attributes;
+                        for (let i = 0; i < attrs.length; i++) {
+                            if (attrs[i].value.includes('This message has been hidden')) {
+                                // 속성값에 해당 문구가 포함되어 있다면 그 주사위 요소/메시지 박스를 완전히 영구 삭제
+                                const parentMessage = el.closest('div.message') || el;
+                                parentMessage.remove();
+                                deleteCount++;
+                                break; 
+                            }
+                        }
+                    }
+                });
+
+                // 3단계: [3차 방어선] 혹시 모를 단순 문자열 잔재까지 정규식으로 완벽 청소
+                let cleanHtml = doc.body.innerHTML;
+                if (cleanHtml.includes('This message has been hidden')) {
+                    // 대소문자나 공백 이슈 방지를 위해 와일드카드 정규식 일괄 공백 치환
+                    const strictRegex = /This\s+message\s+has\s+been\s+hidden/gi;
+                    cleanHtml = cleanHtml.replace(strictRegex, '');
+                    deleteCount++;
+                }
+
+                originalLogData = cleanHtml;
+                showStatus(`🧹 소거 완료! 숨겨진 에러 레이어와 문구 총 ${deleteCount}군데를 완벽 제거했습니다.`, "success");
+                detectCharacters(originalLogData);
+
+            }, 50);
+        });
+
+        function detectCharacters(text) {
+            detectedCharacters.clear();
+            characterImagesFinal.clear();
+            characterList.innerHTML = "";
+
+            const charRegex = /<span[^>]*class="by"[^>]*>([^<:\s]+)(?:\s*\(GM\))?:?<\/span>/g;
+            let match;
+            while ((match = charRegex.exec(text)) !== null) {
+                const charName = match[1].trim();
+                if (!detectedCharacters.has(charName)) {
+                    detectedCharacters.set(charName, true);
+                }
+            }
+
+            if (detectedCharacters.size === 0) {
+                characterList.innerHTML = "<p class='text-xs text-rose-500'>⚠️ 등장인물을 감지하지 못했습니다. 올바른 로그 파일인지 확인해 주세요.</p>";
+                return;
+            }
+
+            detectedCharacters.forEach((_, name) => {
+                const safeId = btoa(encodeURIComponent(name)).replace(/=/g, '');
+                const item = document.createElement('div');
+                item.className = "p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-2 shadow-2xs flex flex-col";
+                item.innerHTML = `
+                    <div class="flex items-center gap-2 justify-between border-b border-slate-200 pb-1.5">
+                        <span class="font-bold text-slate-700 text-xs truncate max-w-[130px]">${name}</span>
+                        <div class="flex bg-slate-200 p-0.5 rounded-md text-[11px]">
+                            <button type="button" id="tab-file-${safeId}" class="px-2 py-0.5 rounded-sm font-medium bg-white text-slate-800 shadow-2xs transition" onclick="switchMethod('${name}', 'file')">파일</button>
+                            <button type="button" id="tab-link-${safeId}" class="px-2 py-0.5 rounded-sm font-medium text-slate-500 hover:text-slate-800 transition" onclick="switchMethod('${name}', 'link')">링크</button>
+                        </div>
+                    </div>
+                    
+                    <div id="body-file-${safeId}" class="space-y-1.5">
+                        <div class="flex items-center gap-2">
+                            <label class="bg-white hover:bg-slate-100 border border-slate-300 px-2 py-1 rounded text-xs cursor-pointer text-center font-medium shadow-2xs block flex-1">
+                                파일 선택
+                                <input type="file" accept="image/*" data-char="${name}" class="image-file-input hidden">
+                            </label>
+                            <span id="status-${safeId}" class="text-[10px] text-amber-600 font-medium bg-amber-50 px-1.5 py-0.5 rounded-sm shrink-0">미지정</span>
+                        </div>
+                        <div id="name-${safeId}" class="text-[11px] text-slate-400 truncate max-w-[200px]">선택된 파일 없음</div>
+                    </div>
+
+                    <div id="body-link-${safeId}" class="hidden">
+                        <input type="text" id="input-link-${safeId}" placeholder="https://... 이미지 주소 입력" 
+                               class="w-full bg-white border border-slate-300 rounded px-2 py-1 text-xs focus:outline-indigo-500 text-slate-700"
+                               oninput="updateLinkData('${name}')">
+                    </div>
+                `;
+                characterList.appendChild(item);
+            });
+
+            document.querySelectorAll('.image-file-input').forEach(input => {
+                input.addEventListener('change', function(e) {
+                    const file = e.target.files[0];
+                    const charName = this.getAttribute('data-char');
+                    const safeId = btoa(encodeURIComponent(charName)).replace(/=/g, '');
+                    const statusSpan = document.getElementById(`status-${safeId}`);
+                    const nameSpan = document.getElementById(`name-${safeId}`);
+
+                    if (!file) return;
+                    nameSpan.textContent = file.name;
+                    statusSpan.textContent = "압축 중...";
+                    statusSpan.className = "text-[10px] text-indigo-600 font-medium bg-indigo-50 px-1.5 py-0.5 rounded-sm";
+
+                    const imgReader = new FileReader();
+                    imgReader.onload = function(event) {
+                        const img = new Image();
+                        img.onload = function() {
+                            const canvas = document.createElement('canvas');
+                            const targetWidth = 80;
+                            const targetHeight = (img.height / img.width) * targetWidth;
+                            canvas.width = targetWidth;
+                            canvas.height = targetHeight;
+                            const ctx = canvas.getContext('2d');
+                            ctx.drawImage(img, 0, 0, targetWidth, targetHeight);
+                            
+                            const compressedBase64 = canvas.toDataURL('image/webp', 0.7);
+                            characterImagesFinal.set(charName, compressedBase64);
+                            statusSpan.textContent = "최적화 완료";
+                            statusSpan.className = "text-[10px] text-emerald-600 font-medium bg-emerald-50 px-1.5 py-0.5 rounded-sm";
+                        };
+                        img.src = event.target.result;
+                    };
+                    imgReader.readAsDataURL(file);
+                });
+            });
+        }
+
+        window.switchMethod = function(charName, method) {
+            const safeId = btoa(encodeURIComponent(charName)).replace(/=/g, '');
+            const tabFile = document.getElementById(`tab-file-${safeId}`);
+            const tabLink = document.getElementById(`tab-link-${safeId}`);
+            const bodyFile = document.getElementById(`body-file-${safeId}`);
+            const bodyLink = document.getElementById(`body-link-${safeId}`);
+
+            if (method === 'file') {
+                tabFile.className = "px-2 py-0.5 rounded-sm font-medium bg-white text-slate-800 shadow-2xs transition";
+                tabLink.className = "px-2 py-0.5 rounded-sm font-medium text-slate-500 hover:text-slate-800 transition";
+                bodyFile.classList.remove('hidden');
+                bodyLink.classList.add('hidden');
+                
+                characterImagesFinal.delete(charName);
+                document.getElementById(`status-${safeId}`).textContent = "미지정";
+                document.getElementById(`status-${safeId}`).className = "text-[10px] text-amber-600 font-medium bg-amber-50 px-1.5 py-0.5 rounded-sm";
+                document.getElementById(`name-${safeId}`).textContent = "선택된 파일 없음";
+                document.querySelector(`.image-file-input[data-char="${charName}"]`).value = "";
+            } else {
+                tabLink.className = "px-2 py-0.5 rounded-sm font-medium bg-white text-slate-800 shadow-2xs transition";
+                tabFile.className = "px-2 py-0.5 rounded-sm font-medium text-slate-500 hover:text-slate-800 transition";
+                bodyFile.classList.add('hidden');
+                bodyLink.classList.remove('hidden');
+                
+                characterImagesFinal.delete(charName);
+                document.getElementById(`input-link-${safeId}`).value = "";
+            }
+        }
+
+        window.updateLinkData = function(charName) {
+            const safeId = btoa(encodeURIComponent(charName)).replace(/=/g, '');
+            const urlValue = document.getElementById(`input-link-${safeId}`).value.trim();
+            if (urlValue) {
+                characterImagesFinal.set(charName, urlValue);
+            } else {
+                characterImagesFinal.delete(charName);
+            }
+        }
+
+        convertBtn.addEventListener('click', function() {
+            if (!originalLogData) return;
+            showStatus("대용량 로그를 최적화 분석 및 주사위 완전 압착 패치 중입니다...", "info");
+
+            setTimeout(() => {
+                let processedText = originalLogData;
+
+                if (characterImagesFinal.size > 0) {
+                    characterImagesFinal.forEach((data, name) => {
+                        const existAvatarRegex = new RegExp(`(<div[^>]*class="avatar"[^>]*><img[^>]*src=")[^"]+("[^>]*><\\/div><span[^>]*class="by"[^>]*>${name}(?:\\s*\\(GM\\))?:?<\\/span>)`, 'g');
+                        processedText = processedText.replace(existAvatarRegex, `$1${data}$2`);
+
+                        const noAvatarRegex = new RegExp(`(<div[^>]*class="message[^"]*"[^>]*>)(?!<div[^>]*class="avatar")(.*?<span[^>]*class="by"[^>]*>${name}(?:\\s*\\(GM\\))?:?<\\/span>)`, 'g');
+                        const injectedAvatarHtml = `<div class="avatar" aria-hidden="true" style="box-sizing: content-box; position: absolute; top: 4px; left: 5px; width: 28px;"><img src="${data}" style="box-sizing: content-box; border: 0px; vertical-align: middle; max-width: 28px; height: auto; max-height: 28px;"></div>`;
+                        processedText = processedText.replace(noAvatarRegex, `$1${injectedAvatarHtml}$2`);
+                    });
+                }
+
+                processedText = processedText.replace(/font-family:[^;"]+;/g, "font-family: inherit;");
+                
+                const bodyMatch = processedText.match(/<body>([\s\S]*)<\/body>/i);
+                if (bodyMatch) processedText = bodyMatch[1];
+
+                const messageRegex = /(<div\s+class="message[\s\S]*?<\/div>)(?=\s*<div\s+class="message|$)/gi;
+                const messages = processedText.match(messageRegex) || [processedText];
+
+                splitParts = [];
+                let currentChunk = "";
+                const MAX_PART_SIZE = 4000000; 
+
+                messages.forEach(msg => {
+                    if ((currentChunk.length + msg.length) > MAX_PART_SIZE && currentChunk.length > 0) {
+                        splitParts.push(currentChunk);
+                        currentChunk = "";
+                    }
+                    currentChunk += msg + "\n";
+                });
+                if (currentChunk.trim().length > 0) {
+                    splitParts.push(currentChunk);
+                }
+
+                partTabs.innerHTML = "";
+                splitParts.forEach((part, index) => {
+                    const btn = document.createElement('button');
+                    btn.className = `tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 transition ${index === 0 ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white hover:bg-slate-100 text-slate-600'}`;
+                    btn.textContent = `📄 파트 ${index + 1} (${(part.length / 1024).toFixed(0)}KB)`;
+                    btn.setAttribute('data-index', index);
+                    btn.addEventListener('click', function() {
+                        document.querySelectorAll('.tab-btn').forEach(b => b.className = "tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 bg-white hover:bg-slate-100 text-slate-600");
+                        this.className = "tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold border border-indigo-600 bg-indigo-600 text-white";
+                        loadPart(index);
+                    });
+                    partTabs.appendChild(btn);
+                });
+
+                loadPart(0);
+                showStatus(`⚡ 변환 완료! 총 ${splitParts.length}개의 파트(최대 4000KB 규격)로 분할되었습니다.`, "success");
+                copyBtn.disabled = false;
+            }, 30);
+        });
+
+        function loadPart(index) {
+            if (!splitParts[index]) return;
+            
+            const finalHtml = `<div class="roll20-backup-log" style="max-width:100% !important; width:100% !important; margin:0 auto; padding:10px; background-color:#ffffff; font-size:14px; line-height:1.6; word-wrap:break-word; break-word:break-all; overflow-wrap:break-word; box-sizing:border-box !important;">
+<style>
+  .roll20-backup-log, .roll20-backup-log * { box-sizing: border-box !important; max-width: 100% !important; }
+  .roll20-backup-log table { width: 100% !important; max-width: 100% !important; table-layout: fixed !important; word-break: break-all !important; }
+  .roll20-backup-log td, .roll20-backup-log th { max-width: 100% !important; word-wrap: break-word !important; overflow-wrap: break-word !important; word-break: break-all !important; padding: 4px !important; }
+  .roll20-backup-log span { word-wrap: break-word !important; overflow-wrap: break-word !important; word-break: break-all !important; max-width: 100% !important; }
+  .roll20-backup-log .inlinerollresult { display: inline-block !important; max-width: 100% !important; word-break: break-all !important; white-space: normal !important; padding: 1px 3px !important; }
+</style>
+${splitParts[index]}
+</div>`;
+            outputBox.value = finalHtml;
+        }
+
+        copyBtn.addEventListener('click', function() {
+            outputBox.select();
+            navigator.clipboard.writeText(outputBox.value).then(() => {
+                alert("선택된 파트의 코드가 복사되었습니다! 티스토리 HTML 모드에 붙여넣으세요.");
+            });
+        });
+
+        function showStatus(msg, type) {
+            statusMessage.classList.remove('hidden', 'bg-amber-50', 'text-amber-800', 'bg-emerald-50', 'text-emerald-800', 'bg-indigo-50', 'text-indigo-800');
+            if (type === "success") statusMessage.classList.add('bg-emerald-50', 'text-emerald-800');
+            else if (type === "info") statusMessage.classList.add('bg-indigo-50', 'text-indigo-800');
+            else statusMessage.classList.add('bg-amber-50', 'text-amber-800');
+            statusMessage.textContent = msg;
+            statusMessage.classList.remove('hidden');
+        }
+    </script>
+</body>
+</html>
